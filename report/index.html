@@ -198,7 +198,27 @@ function parseText(s){
 }
 
 /* ---------- 统计 ---------- */
-const STOP=new Set(('的 了 是 我 你 他 她 它 我们 你们 他们 自己 一个 这个 那个 什么 怎么 为什么 可以 没有 就是 还是 已经 然后 但是 因为 所以 如果 虽然 而且 或者 不过 只是 还有 也要 都要 不要 不能 不会 应该 可能 觉得 知道 感觉 今天 明天 昨天 现在 时候 时间 这样 那样 这里 那里 哪里 谁 吗 呢 吧 啊 哦 嗯 呀 啦 的话 之后 之前 以后 以前 一下 一点 一些 很多 非常 真的 还是 不是 有没有 是不是 好不好 行不行 图片 视频 语音 表情 链接 文件 语音通话 视频通话').split(' '));
+const STOP=new Set(('的 了 是 我 你 他 她 它 我们 你们 他们 自己 一个 这个 那个 什么 怎么 为什么 可以 没有 就是 还是 已经 然后 但是 因为 所以 如果 虽然 而且 或者 不过 只是 还有 也要 都要 不要 不能 不会 应该 可能 觉得 知道 感觉 今天 明天 昨天 现在 时候 时间 这样 那样 这里 那里 哪里 谁 吗 呢 吧 啊 哦 嗯 呀 啦 的话 之后 之前 以后 以前 一下 一点 一些 很多 非常 真的 还是 不是 有没有 是不是 好不好 行不行 图片 视频 语音 表情 链接 文件 语音通话 视频通话 其实 反正 毕竟 居然 竟然 等一下 一会儿 一下子 你好 大家好 早上好 中午好 晚上好 好的 好吧 好啊 行吧 嗯嗯 哦哦 好好 我家 你家 他家 首歌 这首 那首 哪首 这次 那次 这回 那回 这边 那边 这儿 那儿 咱们 人家 别人 大家 有人 没人 啥时候 咋样 咋办 为啥 凭啥 真是 就是说 或者说 还是说 然后呢 所以呢 不过呢 这样的话 说真的 老实说 一般来说 总的来说 一直 一直都 从来 从来没 从来不 已经是 还是要 还是会 还是得 总是 老是 经常 偶尔 有时候 有时 时不时 动不动 一不小心 不小心 小心点 注意点 差不多 差一点 几乎 基本上 大概 大约 左右 上下 前后 里外 内外 之间 之中 之外 之内 之上 之下 之前 之后 之前').split(' '));
+// 片段词过滤：量词开头（首歌）、代词短语（我家）、叠词副词（好好）都不是关键词，宁可少显示
+const MEASURE='首个只条张本件次回趟遍顿块片瓶杯碗份堆朵颗粒辆艘篇';
+const KW_KEEP=new Set('哈哈 妈妈 爸爸 宝宝 姐姐 哥哥 弟弟 妹妹 爷爷 奶奶 外婆 外公 猫猫 狗狗 谢谢 拜拜 星星 月亮 太阳'.split(' '));
+function badKw(w){
+  if(KW_KEEP.has(w))return false;
+  if(STOP.has(w))return true;
+  // 量词开头片段：一首歌切出的「首歌」、一只猫切出的「只猫」
+  if(w.length<=3&&MEASURE.includes(w[0]))return true;
+  // 数词/指示词+量词片段：一个、一首、这个、那次
+  if(/^[一二三四五六七八九十几每这那哪]/.test(w)&&w.length<=3&&MEASURE.includes(w[1]||''))return true;
+  // 代词短语：我家、你那、他说（代词开头的短词基本是句子片段）
+  if(/^[我你他她它咱您]/.test(w)&&w.length<=3)return true;
+  // 叠词：好好、慢慢、看看（亲属/宠物等白名单除外）
+  if(w.length===2&&w[0]===w[1])return true;
+  // 语气/助词结尾片段
+  if(/[的了吗呢吧啊哦嗯呀啦着过地得]$/.test(w)&&w.length<=3)return true;
+  // 纯功能词组合：还是、就是类已在停用表，这里兜底「还/就/都/也/又/再/才/刚」开头短词
+  if(/^[还就都也又再才刚便却倒]/.test(w)&&w.length<=2)return true;
+  return false;
+}
 const VOCAB='火锅 电影 奶茶 晚安 想你 生日快乐 咖啡 爬山 工作 学习 吃饭 睡觉 笑死 喜欢 开心 难过 游戏 音乐 歌曲 照片 旅行 回家 上班 下班 考试 作业 朋友 对象 妈妈 爸爸 周末 早上 晚上 中午 下午 凌晨 好吃 好看 好听 好玩 可爱 漂亮 爱你 抱抱 亲亲 谢谢 对不起 没事 猫咪 小狗 奶茶店 咖啡店 下雨 天气 生病 累了 饿了 困了 想念 陪你 见面 约会 礼物 红包 工资 放假 假期 旅游 美食 烧烤 麻辣烫 冰淇淋 蛋糕 面包 面条 米饭 饺子 包子 水果 苹果 香蕉 草莓 西瓜'.split(' ');
 // 笑声统一口径：每处连续的「哈哈…」/「笑死」/「hhh…」算 1 次，关键词与亮点卡共用同一数字
 function laughterCount(msgs){
@@ -220,7 +240,7 @@ function keywords(msgs){
       for(const part of seg.segment(t)){
         if(!part.isWordLike)continue;
         const w=part.segment.trim();
-        if(w.length<2||STOP.has(w)||/^[a-z0-9]+$/i.test(w))continue;
+        if(w.length<2||badKw(w)||/^[a-z0-9]+$/i.test(w))continue;
         if(!/[\u4e00-\u9fa5]/.test(w))continue;
         cnt[w]=(cnt[w]||0)+1;
       }
@@ -233,7 +253,7 @@ function keywords(msgs){
   }
   // 门槛随总量走：小样本至少 3 次，大样本至少约 0.4%，滤掉偶然词
   const min=Math.max(3,Math.round(msgs.length*0.004));
-  return Object.entries(cnt).filter(([,n])=>n>=min).sort((a,b)=>b[1]-a[1]).slice(0,16);
+  return Object.entries(cnt).filter(([w,n])=>n>=min&&!badKw(w)).sort((a,b)=>b[1]-a[1]).slice(0,16);
 }
 function analyze(msgs){
   $('err').textContent='';

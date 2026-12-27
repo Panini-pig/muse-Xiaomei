@@ -47,7 +47,8 @@ table.sheet{border-collapse:separate;border-spacing:0;width:100%;font-size:14.5p
 table.sheet th,table.sheet td{border-right:1px solid rgba(255,255,255,.09);border-bottom:1px solid rgba(255,255,255,.09);padding:9px 12px;white-space:nowrap}
 table.sheet thead th{position:sticky;top:0;z-index:3;background:linear-gradient(180deg,rgba(139,92,246,.55),rgba(88,60,180,.55));backdrop-filter:blur(8px);color:#fff;font-weight:800;text-align:center;letter-spacing:.04em}
 table.sheet thead tr.letters th{top:0;background:rgba(20,12,48,.92);color:rgba(237,233,255,.45);font-size:11px;font-weight:600;padding:5px 12px;letter-spacing:.2em}
-table.sheet thead tr.headrow th{top:27px}
+table.sheet tr.headrow th{position:sticky;top:27px;z-index:3;background:linear-gradient(180deg,rgba(139,92,246,.55),rgba(88,60,180,.55));backdrop-filter:blur(8px);color:#fff;font-weight:800;text-align:center;letter-spacing:.04em}
+table.sheet tr.headrow th.corner{z-index:4;background:rgba(20,12,48,.92);color:rgba(237,233,255,.45);font-weight:600}
 table.sheet td.rownum,table.sheet th.corner{position:sticky;left:0;z-index:2;background:rgba(20,12,48,.92);color:rgba(237,233,255,.45);font-size:11.5px;text-align:center;font-weight:600;min-width:44px}
 table.sheet thead th.corner{z-index:4}
 table.sheet tbody tr:nth-child(even) td{background:rgba(255,255,255,.035)}
@@ -344,14 +345,13 @@ if(!grid.length)return;
 let headerIdx=-1;
 if(state.header)headerIdx=grid.findIndex(r=>!isTitleRow(r));
 let html='<thead><tr class="letters"><th class="corner"></th>'+
-Array.from({length:cols},(_,i)=>`<th>${colLetter(i)}</th>`).join('')+'</tr>';
-if(headerIdx>=0){
-html+=`<tr class="headrow"><th class="corner">${headerIdx+1}</th>`+grid[headerIdx].map(c=>
-`<th contenteditable="true" data-r="${headerIdx}">${esc(c.text)}</th>`).join('')+'</tr>';
-}
-html+='</thead><tbody>';
+Array.from({length:cols},(_,i)=>`<th>${colLetter(i)}</th>`).join('')+'</tr></thead><tbody>';
 grid.forEach((row,r)=>{
-if(r===headerIdx)return;
+if(r===headerIdx){
+html+=`<tr class="headrow"><th class="corner">${r+1}</th>`+row.map(c=>
+`<th contenteditable="true" data-r="${r}">${esc(c.text)}</th>`).join('')+'</tr>';
+return;
+}
 if(isTitleRow(row)){
 const t=row.find(c=>c.text);
 html+=`<tr><td class="rownum">${r+1}</td><td class="title" colspan="${cols}" contenteditable="true" data-r="${r}" data-title="1">${esc(t.text)}</td></tr>`;
