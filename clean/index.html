@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI文本清理 · 小美工具箱</title>
+<meta name="description" content="一键清掉AI生成文本里的不可见字符、怪空格、Markdown残留和重复空行。纯本地处理，不上传服务器。">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#222}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:10px 0 4px}.sub{color:#666;margin:0 0 16px;font-size:14px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:14px}
+textarea{width:100%;min-height:180px;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px;line-height:1.6;resize:vertical}
+.opts{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}
+.opts label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.btn{background:#4f6df5;color:#fff;border:0;border-radius:10px;padding:11px 22px;font-size:15px;cursor:pointer}
+.btn:active{opacity:.85}.btn.ghost{background:#eef1fe;color:#4f6df5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.stat{font-size:13px;color:#888}
+footer{text-align:center;color:#999;font-size:13px;margin-top:24px;line-height:1.9}
+footer a{color:#4f6df5;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🧹 AI文本清理</h1>
+<p class="sub">把 AI 生成的文本粘进来，清掉不可见字符、怪空格、Markdown 残留和重复空行。纯本地处理，不上传服务器。</p>
+
+<div class="card">
+<textarea id="in" placeholder="把要清理的文本粘贴到这里…"></textarea>
+<div class="opts" style="margin-top:12px">
+<label><input type="checkbox" id="oInvisible" checked>不可见字符（零宽空格等）</label>
+<label><input type="checkbox" id="oSpace" checked>怪空格/全角空格</label>
+<label><input type="checkbox" id="oMd" checked>Markdown残留（**、#、```）</label>
+<label><input type="checkbox" id="oBlank" checked>重复空行</label>
+<label><input type="checkbox" id="oTrail" checked>行尾空格</label>
+<label><input type="checkbox" id="oPunct">英文标点转中文</label>
+</div>
+<div class="row">
+<button class="btn" onclick="clean()">开始清理</button>
+<button class="btn ghost" onclick="demo()">试个例子</button>
+<span class="stat" id="stat"></span>
+</div>
+</div>
+
+<div class="card">
+<textarea id="out" placeholder="清理结果会出现在这里…" readonly></textarea>
+<div class="row">
+<button class="btn" onclick="copyOut()">一键复制结果</button>
+<span class="stat" id="copyStat"></span>
+</div>
+</div>
+
+<footer>
+小美工具箱 · 纯前端本地处理，文本不离开你的浏览器<br>
+想导出抖音聊天记录？试试 <a href="https://panini-pigs.cn" target="_blank" rel="noopener">抖音聊天档案助手 panini-pigs.cn</a>，14.9元一次导出全部记录
+</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function clean(){
+  let t=$('in').value; const before=t.length;
+  if($('oInvisible').checked){
+    // 零宽字符、BOM、软连字符、方向控制符、对象替换符等
+    t=t.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD\uFFFC\uFFF9-\uFFFB]/g,'');
+  }
+  if($('oSpace').checked){
+    t=t.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g,' '); // 各种怪空格→普通空格
+    t=t.replace(/ {2,}/g,' ');
+  }
+  if($('oMd').checked){
+    t=t.replace(/^```[a-zA-Z]*\s*$/gm,'');            // 代码围栏
+    t=t.replace(/^#{1,6}\s+/gm,'');                    // 标题井号
+    t=t.replace(/\*\*([^*]+)\*\*/g,'$1');              // 加粗
+    t=t.replace(/__([^_]+)__/g,'$1');
+    t=t.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1$2');      // 斜体
+    t=t.replace(/`([^`\n]+)`/g,'$1');                  // 行内代码
+    t=t.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');        // 链接留文字
+    t=t.replace(/^>\s?/gm,'');                         // 引用
+    t=t.replace(/^[-*_]{3,}\s*$/gm,'');                // 分隔线
+  }
+  if($('oPunct').checked){
+    t=t.replace(/,/g,'，').replace(/;/g,'；').replace(/:/g,'：')
+       .replace(/\?/g,'？').replace(/!/g,'！')
+       .replace(/\(([^)]*)\)/g,'（$1）');
+  }
+  if($('oTrail').checked) t=t.replace(/[ \t]+$/gm,'');
+  if($('oBlank').checked) t=t.replace(/\n{3,}/g,'\n\n');
+  t=t.trim();
+  $('out').value=t;
+  $('stat').textContent=before?`原 ${before} 字 → 清理后 ${t.length} 字，去掉 ${before-t.length} 字`:'';
+  $('copyStat').textContent='';
+}
+async function copyOut(){
+  const t=$('out').value; if(!t){$('copyStat').textContent='还没有结果';return;}
+  try{await navigator.clipboard.writeText(t);$('copyStat').textContent='已复制 ✓';}
+  catch(e){$('out').select();document.execCommand('copy');$('copyStat').textContent='已复制 ✓';}
+}
+function demo(){
+  $('in').value='## 总结\n\n**这是一个​例子**，里面藏了零宽​空格和　全角空格。\n\n\n\n- 还有 `代码` 和 [链接](https://example.com)\n> 引用行   \n\n---\n就这些。';
+  clean();
+}
+$('in').addEventListener('input',clean);
+</script>
+</body>
+</html>

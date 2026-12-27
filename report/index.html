@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聊天记录年度报告 · 小美工具箱</title>
+<meta name="description" content="上传聊天记录，生成年度总结：总消息数、双方占比、活跃时段、月度趋势、关键词。纯本地解析，不上传服务器。">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#222}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:26px;margin:10px 0 4px}.sub{color:#666;margin:0 0 16px;font-size:14px;line-height:1.7}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:14px}
+.drop{border:2px dashed #c7d2fe;border-radius:12px;padding:26px 12px;text-align:center;color:#4f6df5;cursor:pointer;background:#f5f7ff}
+.drop.over{background:#e3e9ff}
+.btn{background:#4f6df5;color:#fff;border:0;border-radius:10px;padding:11px 22px;font-size:15px;cursor:pointer}
+.btn.ghost{background:#eef1fe;color:#4f6df5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+textarea{width:100%;min-height:90px;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:14px}
+.big{display:flex;flex-wrap:wrap;gap:12px}
+.stat{flex:1;min-width:140px;background:#f5f7ff;border-radius:12px;padding:14px;text-align:center}
+.stat b{font-size:28px;color:#4f6df5;display:block}
+.stat span{font-size:13px;color:#777}
+h3{margin:18px 0 8px;font-size:16px}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.bar .lab{width:74px;text-align:right;color:#555;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{flex:1;background:#eef1fe;border-radius:6px;height:16px;overflow:hidden}
+.bar .fill{height:100%;background:#4f6df5;border-radius:6px}
+.bar .num{width:64px;color:#888;flex:none}
+.kw{display:flex;flex-wrap:wrap;gap:8px}
+.kw span{background:#eef1fe;color:#3350c8;border-radius:999px;padding:4px 12px;font-size:14px}
+.err{color:#d33;font-size:14px}
+footer{text-align:center;color:#999;font-size:13px;margin-top:24px;line-height:1.9}
+footer a{color:#4f6df5;text-decoration:none}
+#report{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>💬 聊天记录年度报告</h1>
+<p class="sub">上传导出的聊天记录（TXT / CSV / JSON / JSONL，兼容抖音聊天档案助手导出格式），生成你们的年度总结。纯本地解析，不上传服务器，记录不离开你的浏览器。</p>
+
+<div class="card">
+<div class="drop" id="drop">📁 点击选择文件，或把文件拖到这里</div>
+<input type="file" id="file" accept=".txt,.csv,.json,.jsonl,.log" hidden>
+<div class="row"><button class="btn ghost" onclick="demo()">没文件？看个示例报告</button><span id="fname" style="color:#888;font-size:13px"></span></div>
+<details style="margin-top:12px"><summary style="cursor:pointer;color:#4f6df5;font-size:14px">或者直接粘贴聊天文本</summary>
+<textarea id="paste" placeholder="每行一条，如：&#10;[2026-01-01 12:00] 张三: 新年快乐&#10;2026-01-01 12:01 李四: 同乐同乐"></textarea>
+<div class="row"><button class="btn" onclick="analyze(parseText(document.getElementById('paste').value))">生成报告</button></div>
+</details>
+<p class="err" id="err"></p>
+</div>
+
+<div class="card" id="report">
+<h3 style="margin-top:0" id="title">年度报告</h3>
+<div class="big" id="bigStats"></div>
+<h3>谁话更多</h3><div id="senders"></div>
+<h3>几点最爱聊</h3><div id="hours"></div>
+<h3>每个月聊多少</h3><div id="months"></div>
+<h3>你们的关键词</h3><div class="kw" id="keywords"></div>
+<div class="row"><button class="btn" onclick="exportPNG()">导出长图 PNG</button></div>
+</div>
+
+<footer>
+小美工具箱 · 纯前端本地处理，聊天记录不上传<br>
+还没有聊天记录文件？<a href="https://panini-pigs.cn" target="_blank" rel="noopener">抖音聊天档案助手 panini-pigs.cn</a> 14.9元导出全部抖音聊天记录，再回来生成报告
+</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let lastStats=null;
+
+/* ---------- 解析 ---------- */
+function pick(o,keys){for(const k of keys){for(const kk in o){if(kk.toLowerCase()===k.toLowerCase()&&o[kk]!==''&&o[kk]!=null)return o[kk];}}return '';}
+function normMsg(o){
+  if(typeof o==='string')return{sender:'',time:null,text:o};
+  const sender=String(pick(o,['sender','name','from','author','nickname','user','发送者','昵称','发送人','who'])||'');
+  const text=String(pick(o,['content','text','message','msg','body','内容','消息','文本'])||'');
+  let t=pick(o,['time','date','timestamp','datetime','created_at','send_time','时间','日期','发送时间']);
+  return{sender,time:parseTime(t),text};
+}
+function parseTime(t){
+  if(t===''||t==null)return null;
+  if(typeof t==='number'){if(t<1e11)t*=1000;const d=new Date(t);return isNaN(d)?null:d;}
+  const s=String(t).trim();
+  if(/^\d{10,13}$/.test(s))return parseTime(+s);
+  const d=new Date(s.replace(/\//g,'-').replace(' ','T'));
+  if(!isNaN(d))return d;
+  const m=s.match(/(\d{4})[-年](\d{1,2})[-月](\d{1,2})[日 ]?\s*(\d{1,2})?:?(\d{2})?/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));
+  return null;
+}
+function parseJSONish(s){
+  s=s.trim();
+  try{const j=JSON.parse(s);
+    const arr=Array.isArray(j)?j:(j.messages||j.data||j.list||j.records||[]);
+    if(arr.length)return arr.map(normMsg).filter(m=>m.text);
+  }catch(e){}
+  const lines=s.split('\n').filter(l=>l.trim().startsWith('{'));
+  if(lines.length>=1){const out=[];for(const l of lines){try{out.push(normMsg(JSON.parse(l)));}catch(e){}}
+    if(out.length)return out.filter(m=>m.text);}
+  return null;
+}
+function splitCSVLine(l){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<l.length;i++){const c=l[i];
+    if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else if(c==='"')q=true;else if(c===','){out.push(cur);cur='';}else cur+=c;}
+  out.push(cur);return out;
+}
+function parseCSV(s){
+  const lines=s.split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2||!lines[0].includes(','))return null;
+  const head=splitCSVLine(lines[0]).map(h=>h.trim());
+  const idx=names=>head.findIndex(h=>names.some(n=>h.toLowerCase()===n.toLowerCase()));
+  const si=idx(['sender','name','from','author','nickname','发送者','昵称','发送人']);
+  const ti=idx(['time','date','timestamp','datetime','时间','日期','发送时间']);
+  const ci=idx(['content','text','message','msg','内容','消息','文本']);
+  if(ci<0)return null;
+  return lines.slice(1).map(l=>{const c=splitCSVLine(l);
+    return{sender:si>=0?(c[si]||'').trim():'',time:ti>=0?parseTime(c[ti]):null,text:(c[ci]||'').trim()};})
+    .filter(m=>m.text);
+}
+function parseText(s){
+  const j=parseJSONish(s);if(j)return j;
+  const c=parseCSV(s);if(c)return c;
+  const out=[];
+  for(const raw of s.split(/\r?\n/)){
+    const l=raw.trim();if(!l)continue;
+    let m=l.match(/^\[?(\d{4}[-/]\d{1,2}[-/]\d{1,2}[ ]\d{1,2}:\d{2}(?::\d{2})?)\]?\s*([^:：]{1,30})[:：]\s*(.*)$/);
+    if(m){out.push({sender:m[2].trim(),time:parseTime(m[1]),text:m[3]});continue;}
+    m=l.match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2}[ ]\d{1,2}:\d{2}(?::\d{2})?)\s+(\S{1,30})\s+(.*)$/);
+    if(m){out.push({sender:m[2],time:parseTime(m[1]),text:m[3]});continue;}
+    m=l.match(/^([^:：]{1,30})[:：]\s*(.+)$/);
+    if(m&&!/^https?$/.test(m[1])){out.push({sender:m[1].trim(),time:null,text:m[2]});continue;}
+    out.push({sender:'',time:null,text:l});
+  }
+  return out;
+}
+
+/* ---------- 统计 ---------- */
+const STOP=new Set('的了是我你他她它我们你们他们这那有和就都不也人到说要去会着没有看好自己这一个上中大来么之过对时后得可下以发之心行天而能对着多于然他你我她它们啊呢吧吗呀哦嗯哈哈哈图片视频语音表情链接'.split(''));
+function keywords(msgs){
+  const cnt={};
+  for(const m of msgs){
+    const t=m.text.replace(/https?:\/\/\S+/g,'').replace(/\[[^\]]{1,8}\]/g,'');
+    for(const w of (t.toLowerCase().match(/[a-z]{3,}/g)||[]))cnt[w]=(cnt[w]||0)+1;
+    const cn=t.replace(/[^\u4e00-\u9fa5]/g,'');
+    for(let i=0;i<cn.length-1;i++){const g=cn.slice(i,i+2);
+      if(STOP.has(g[0])||STOP.has(g[1]))continue;cnt[g]=(cnt[g]||0)+1;}
+  }
+  return Object.entries(cnt).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,15);
+}
+function bars(el,rows,max){
+  el.innerHTML=rows.map(([lab,n,suf])=>
+    `<div class="bar"><div class="lab">${lab}</div><div class="track"><div class="fill" style="width:${max?Math.round(n/max*100):0}%"></div></div><div class="num">${n}${suf||''}</div></div>`).join('');
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function analyze(msgs){
+  $('err').textContent='';
+  if(!msgs||!msgs.length){$('err').textContent='没解析出消息，检查一下文件格式（TXT/CSV/JSON 都行）。';return;}
+  const total=msgs.length;
+  const chars=msgs.reduce((a,m)=>a+m.text.length,0);
+  const senderCnt={};msgs.forEach(m=>{const s=m.sender||'未知';senderCnt[s]=(senderCnt[s]||0)+1;});
+  const senders=Object.entries(senderCnt).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const timed=msgs.filter(m=>m.time);
+  const hours=Array(24).fill(0),months={};let night=0;
+  timed.forEach(m=>{const h=m.time.getHours();hours[h]++;
+    if(h>=0&&h<5)night++;
+    const k=m.time.getFullYear()+'-'+String(m.time.getMonth()+1).padStart(2,'0');
+    months[k]=(months[k]||0)+1;});
+  const monthRows=Object.entries(months).sort();
+  const days=new Set(timed.map(m=>m.time.toDateString())).size;
+  const kw=keywords(msgs);
+  lastStats={total,chars,senders,hours,monthRows,night,days,kw,
+    range:timed.length?[new Date(Math.min(...timed.map(m=>m.time))),new Date(Math.max(...timed.map(m=>m.time)))]:null};
+  $('title').textContent='💬 你们的聊天报告'+(lastStats.range?`（${lastStats.range[0].getFullYear()} - ${lastStats.range[1].getFullYear()}）`:'');
+  $('bigStats').innerHTML=
+    `<div class="stat"><b>${total}</b><span>总消息数</span></div>
+     <div class="stat"><b>${chars}</b><span>总字数</span></div>
+     <div class="stat"><b>${days||'—'}</b><span>聊天天数</span></div>
+     <div class="stat"><b>${night}</b><span>深夜消息（0-5点）</span></div>`;
+  bars($('senders'),senders.map(([s,n])=>[esc(s),n,` 条 · ${Math.round(n/total*100)}%`]),senders[0][1]);
+  const peak=Math.max(...hours);
+  bars($('hours'),hours.map((n,h)=>[h+'点',n]),peak);
+  bars($('months'),monthRows.length?monthRows:[['无时间信息',0]],Math.max(1,...monthRows.map(r=>r[1])));
+  $('keywords').innerHTML=kw.length?kw.map(([w,n])=>`<span>${esc(w)} ×${n}</span>`).join(''):'<span>消息太少，还提不出关键词</span>';
+  $('report').style.display='block';
+  $('report').scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- 导出长图 ---------- */
+function exportPNG(){
+  if(!lastStats)return;
+  const s=lastStats,W=750,pad=48;let H=560+s.senders.length*44+24*30+s.monthRows.length*36+220;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const x=cv.getContext('2d');
+  x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
+  x.fillStyle='#4f6df5';x.fillRect(0,0,W,150);
+  x.fillStyle='#fff';x.font='bold 44px sans-serif';x.fillText('💬 聊天记录年度报告',pad,72);
+  x.font='24px sans-serif';x.fillText(s.range?`${s.range[0].getFullYear()} - ${s.range[1].getFullYear()}`:'',pad,116);
+  let y=220;
+  x.fillStyle='#222';x.font='bold 30px sans-serif';
+  x.fillText(`总消息 ${s.total} 条 · 总字数 ${s.chars}`,pad,y);y+=48;
+  x.fillText(`聊天 ${s.days} 天 · 深夜消息 ${s.night} 条`,pad,y);y+=70;
+  const section=(t,rows,max)=>{
+    x.fillStyle='#222';x.font='bold 28px sans-serif';x.fillText(t,pad,y);y+=40;
+    x.font='22px sans-serif';
+    for(const[lab,n]of rows){
+      x.fillStyle='#555';x.fillText(String(lab).slice(0,10),pad,y);
+      x.fillStyle='#eef1fe';x.fillRect(pad+150,y-20,W-pad*2-230,24);
+      x.fillStyle='#4f6df5';x.fillRect(pad+150,y-20,(W-pad*2-230)*(max?n/max:0),24);
+      x.fillStyle='#888';x.fillText(n,W-pad-70,y);y+=36;
+    }y+=26;
+  };
+  section('谁话更多',s.senders,s.senders[0][1]);
+  section('几点最爱聊',s.hours.map((n,h)=>[h+'点',n]),Math.max(...s.hours));
+  section('每个月聊多少',s.monthRows,Math.max(1,...s.monthRows.map(r=>r[1])));
+  x.fillStyle='#222';x.font='bold 28px sans-serif';x.fillText('你们的关键词',pad,y);y+=44;
+  x.font='24px sans-serif';x.fillStyle='#3350c8';
+  x.fillText(s.kw.slice(0,10).map(k=>k[0]).join(' · ')||'—',pad,y);y+=70;
+  x.fillStyle='#999';x.font='22px sans-serif';
+  x.fillText('由小美工具箱生成 · muse.panini-pigs.cn/report',pad,y);
+  const a=document.createElement('a');a.download='聊天年度报告.png';a.href=cv.toDataURL('image/png');a.click();
+}
+
+/* ---------- 文件/示例 ---------- */
+const drop=$('drop'),file=$('file');
+drop.onclick=()=>file.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');readFile(e.dataTransfer.files[0]);};
+file.onchange=()=>readFile(file.files[0]);
+function readFile(f){
+  if(!f)return;$('fname').textContent=f.name;
+  f.text().then(t=>analyze(parseText(t))).catch(()=>$('err').textContent='文件读取失败，换个文件试试。');
+}
+function demo(){
+  const names=['小明','小红'],words=['今天去吃火锅吗','哈哈哈笑死','那个视频你看了吗','晚安','想你了','周末去看电影','我买了奶茶','工作好累','给你看我家猫','生日快乐'];
+  const msgs=[];let d=new Date(2026,0,3,20,0);
+  for(let i=0;i<420;i++){d=new Date(d.getTime()+Math.random()*36e5*20);
+    msgs.push({sender:names[Math.random()<.55?0:1],time:new Date(d),
+      text:words[Math.floor(Math.random()*words.length)]});}
+  analyze(msgs);
+}
+</script>
+</body>
+</html>
