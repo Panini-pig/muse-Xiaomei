@@ -42,13 +42,14 @@ textarea::placeholder{color:rgba(237,233,255,.35)}
 .sec h2 em{font-style:normal;background:linear-gradient(92deg,#ffd166,#ff6b9d);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sec .note{color:var(--dim);font-size:14px;line-height:1.9;margin:0 0 22px}
 .cover{text-align:center;padding:52px 26px 42px;position:relative;overflow:hidden}
-.cover::before{content:attr(data-year);position:absolute;inset:auto 0 -38px;font-size:190px;font-weight:900;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.10);letter-spacing:.04em;pointer-events:none}
+.cover::before{content:attr(data-year);position:absolute;inset:auto 0 -64px;font-size:160px;font-weight:900;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.045);letter-spacing:.04em;pointer-events:none;z-index:0}
+.cover>*{position:relative;z-index:1}
 .cover .names{font-size:17px;color:var(--dim);letter-spacing:.14em}
 .cover .names b{color:#fff}
 .cover .total{font-size:clamp(72px,17vw,132px);font-weight:900;line-height:1.05;margin:16px 0 2px;background:linear-gradient(95deg,#fff,#ffd6e7 40%,#c4b5fd 75%,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
 .cover .unit{color:var(--dim);letter-spacing:.3em;font-size:13px}
 .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:36px;position:relative}
-.stat{background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:18px;padding:18px 6px}
+.stat{background:rgba(0,0,0,.42);border:1px solid var(--line);border-radius:18px;padding:18px 6px}
 .stat b{font-size:clamp(22px,5vw,32px);display:block;font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--dim)}
 @media(max-width:560px){.statgrid{grid-template-columns:repeat(2,1fr)}.sec{padding:28px 20px}}
@@ -70,14 +71,17 @@ textarea::placeholder{color:rgba(237,233,255,.35)}
 .col label{font-size:10px;color:var(--dim);height:14px}
 .col .val{font-size:11px;color:#ffd166;font-weight:700;height:14px}
 svg.chart{width:100%;height:auto;display:block}
-.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px;overflow-x:auto;padding-bottom:6px}
-.heat i{width:13px;height:13px;border-radius:3.5px;background:rgba(255,255,255,.07);display:block}
+.heatwrap{width:100%}
+.heatmonths{display:grid;gap:2px;margin-bottom:6px}
+.heatmonths span{font-size:11px;color:var(--dim);white-space:nowrap;overflow:visible;line-height:1}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px;width:100%}
+.heat i{width:100%;aspect-ratio:1;border-radius:22%;background:rgba(255,255,255,.07);display:block;min-width:0}
 .heat i.l1{background:rgba(139,92,246,.35)}.heat i.l2{background:rgba(139,92,246,.6)}
 .heat i.l3{background:#ff6b9d}.heat i.l4{background:#ffd166;box-shadow:0 0 8px rgba(255,209,102,.8)}
 .cloud{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;justify-content:center;padding:10px 0 4px}
 .cloud span{font-weight:800;line-height:1.25;cursor:default;transition:.2s}
 .cloud span:hover{transform:scale(1.14) rotate(-2deg)}
-.cloud small{font-size:11px;color:var(--dim);font-weight:400;margin-left:3px}
+.cloud small{font-size:13.5px;color:#e9e4ff;font-weight:700;margin-left:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:1px 7px;vertical-align:2px}
 .hl{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .hl .card{background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:20px;padding:22px}
 .hl .card .t{font-size:12px;letter-spacing:.24em;color:#c4b5fd;margin-bottom:10px}
@@ -194,17 +198,42 @@ function parseText(s){
 }
 
 /* ---------- 统计 ---------- */
-const STOP=new Set('的了是我你他她它我们你们他们这那有和就都不也人到说要去会着没有看好自己这一个上中大来么之过对时后得可下以发心行天而能多于然啊呢吧吗呀哦嗯图片视频语音表情链接'.split(''));
+const STOP=new Set(('的 了 是 我 你 他 她 它 我们 你们 他们 自己 一个 这个 那个 什么 怎么 为什么 可以 没有 就是 还是 已经 然后 但是 因为 所以 如果 虽然 而且 或者 不过 只是 还有 也要 都要 不要 不能 不会 应该 可能 觉得 知道 感觉 今天 明天 昨天 现在 时候 时间 这样 那样 这里 那里 哪里 谁 吗 呢 吧 啊 哦 嗯 呀 啦 的话 之后 之前 以后 以前 一下 一点 一些 很多 非常 真的 还是 不是 有没有 是不是 好不好 行不行 图片 视频 语音 表情 链接 文件 语音通话 视频通话').split(' '));
+const VOCAB='火锅 电影 奶茶 晚安 想你 生日快乐 咖啡 爬山 工作 学习 吃饭 睡觉 笑死 喜欢 开心 难过 游戏 音乐 歌曲 照片 旅行 回家 上班 下班 考试 作业 朋友 对象 妈妈 爸爸 周末 早上 晚上 中午 下午 凌晨 好吃 好看 好听 好玩 可爱 漂亮 爱你 抱抱 亲亲 谢谢 对不起 没事 猫咪 小狗 奶茶店 咖啡店 下雨 天气 生病 累了 饿了 困了 想念 陪你 见面 约会 礼物 红包 工资 放假 假期 旅游 美食 烧烤 麻辣烫 冰淇淋 蛋糕 面包 面条 米饭 饺子 包子 水果 苹果 香蕉 草莓 西瓜'.split(' ');
+// 笑声统一口径：每处连续的「哈哈…」/「笑死」/「hhh…」算 1 次，关键词与亮点卡共用同一数字
+function laughterCount(msgs){
+  let n=0;
+  for(const m of msgs){const hits=m.text.match(/哈{2,}|笑死|h{3,}/gi);if(hits)n+=hits.length;}
+  return n;
+}
 function keywords(msgs){
   const cnt={};
+  const laugh=laughterCount(msgs);
+  if(laugh)cnt['哈哈']=laugh;
+  let seg=null;
+  try{if(window.Intl&&Intl.Segmenter)seg=new Intl.Segmenter('zh-CN',{granularity:'word'});}catch(e){}
   for(const m of msgs){
-    const t=m.text.replace(/https?:\/\/\S+/g,'').replace(/\[[^\]]{1,8}\]/g,'');
+    const t=m.text.replace(/https?:\/\/\S+/g,'').replace(/\[[^\]]{1,8}\]/g,'')
+      .replace(/哈{2,}|笑死|h{3,}/gi,' ');
     for(const w of (t.toLowerCase().match(/[a-z]{3,}/g)||[]))cnt[w]=(cnt[w]||0)+1;
-    const cn=t.replace(/[^\u4e00-\u9fa5]/g,'');
-    for(let i=0;i<cn.length-1;i++){const g=cn.slice(i,i+2);
-      if(STOP.has(g[0])||STOP.has(g[1]))continue;cnt[g]=(cnt[g]||0)+1;}
+    if(seg){
+      for(const part of seg.segment(t)){
+        if(!part.isWordLike)continue;
+        const w=part.segment.trim();
+        if(w.length<2||STOP.has(w)||/^[a-z0-9]+$/i.test(w))continue;
+        if(!/[\u4e00-\u9fa5]/.test(w))continue;
+        cnt[w]=(cnt[w]||0)+1;
+      }
+    }else{
+      for(const w of VOCAB){
+        let i=0,c=0;while((i=t.indexOf(w,i))>=0){c++;i+=w.length;}
+        if(c)cnt[w]=(cnt[w]||0)+c;
+      }
+    }
   }
-  return Object.entries(cnt).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).slice(0,18);
+  // 门槛随总量走：小样本至少 3 次，大样本至少约 0.4%，滤掉偶然词
+  const min=Math.max(3,Math.round(msgs.length*0.004));
+  return Object.entries(cnt).filter(([,n])=>n>=min).sort((a,b)=>b[1]-a[1]).slice(0,16);
 }
 function analyze(msgs){
   $('err').textContent='';
@@ -232,7 +261,7 @@ function analyze(msgs){
   const peakMonth=monthRows.length?monthRows.reduce((a,r)=>r[1]>a[1]?r:a):null;
   S={total,chars,senders,hours,monthRows,night,latest,days:dayKeys.length,dayCnt,busiest,streak,
      longest,range,peakHour,peakMonth,kw:keywords(msgs),
-     haha:msgs.filter(m=>/哈{2,}|笑死|hhh/i.test(m.text)).length};
+     haha:laughterCount(msgs)};
   render();
 }
 
@@ -280,14 +309,24 @@ function heatmap(){
   start.setDate(start.getDate()-start.getDay());
   const end=new Date(S.range[1]);end.setHours(0,0,0,0);
   const max=Math.max(...Object.values(S.dayCnt));
-  let cells='',d=new Date(start),guard=0;
-  while(d<=end&&guard++<800){
-    const k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  const days=[];let d=new Date(start),guard=0;
+  while(d<=end&&guard++<800){days.push(new Date(d));d.setDate(d.getDate()+1);}
+  const weeks=Math.ceil(days.length/7);
+  const cells=days.map(dt=>{
+    const k=dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate();
     const n=S.dayCnt[k]||0,lv=n===0?0:n/max>.66?4:n/max>.4?3:n/max>.18?2:1;
-    cells+=`<i class="l${lv}" title="${k} · ${n} 条"></i>`;
-    d.setDate(d.getDate()+1);
+    return `<i class="l${lv}" title="${k} · ${n} 条"></i>`;}).join('');
+  // 月份标签：每列（周）取该周第一天所在月，月份变化时标注
+  let lastMonth=-1;const labels=[];
+  for(let w=0;w<weeks;w++){
+    const first=days[w*7];let lab='';
+    if(first&&first.getMonth()!==lastMonth){lab=(first.getMonth()+1)+'月';lastMonth=first.getMonth();}
+    labels.push(`<span>${lab}</span>`);
   }
-  return `<div class="heat">${cells}</div><p class="note" style="margin:12px 0 0">每一格是一天，越亮聊得越多。最亮的那天是 ${S.busiest.replace(/-/g,'/')}，聊了 ${fmt(S.dayCnt[S.busiest])} 条。</p>`;
+  const cols=`grid-template-columns:repeat(${weeks},1fr)`;
+  return `<div class="heatwrap"><div class="heatmonths" style="${cols}">${labels.join('')}</div>`+
+    `<div class="heat" style="${cols}">${cells}</div></div>`+
+    `<p class="note" style="margin:12px 0 0">每一格是一天，越亮聊得越多。最亮的那天是 ${S.busiest.replace(/-/g,'/')}，聊了 ${fmt(S.dayCnt[S.busiest])} 条。</p>`;
 }
 function persona(){
   const nightRatio=S.total?S.night/S.total:0;
