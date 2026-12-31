@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="alternate" hreflang="en" href="https://muse.panini-pigs.cn/clean/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://muse.panini-pigs.cn/clean/">
+<title>AI Text Cleaner · Xiaomei Toolbox</title>
+<meta name="description" content="Remove invisible characters, weird spaces, Markdown leftovers and duplicate blank lines from AI-generated text in one click. Runs locally, nothing is uploaded.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--pink:#ff6b9d;--violet:#8b5cf6;--blue:#38bdf8;--ink:#f5f3ff;--dim:rgba(237,233,255,.78);--glass:rgba(255,255,255,.055);--line:rgba(255,255,255,.13)}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#070312;overflow-x:hidden}
+.aurora{position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 600px at 15% -5%,rgba(139,92,246,.5),transparent 60%),radial-gradient(800px 560px at 90% 8%,rgba(255,107,157,.38),transparent 60%),radial-gradient(900px 700px at 50% 110%,rgba(56,189,248,.30),transparent 60%),linear-gradient(180deg,#0b0524,#070312 55%,#0d0620)}
+.aurora::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.4px);background-size:90px 90px;opacity:.16;animation:drift 26s linear infinite}
+@keyframes drift{to{background-position:180px 90px}}
+.wrap{max-width:860px;margin:0 auto;padding:52px 18px 48px}
+.eyebrow{letter-spacing:.42em;font-size:12px;color:var(--dim);text-align:center;text-transform:uppercase}
+h1.hero{font-size:clamp(40px,8vw,64px);line-height:1.12;margin:16px 0 12px;text-align:center;font-weight:900}
+h1.hero .grad{background:linear-gradient(92deg,#ffd166,#ff6b9d 45%,#a78bfa 75%,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--dim);font-size:15px;line-height:1.9;margin:0 auto 30px;max-width:560px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:26px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.14);padding:24px;margin-bottom:20px}
+.card .tag{font-size:12px;letter-spacing:.34em;color:#c4b5fd;text-transform:uppercase;margin:0 0 14px}
+textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:16px;padding:14px;font-size:15px;line-height:1.7;background:rgba(0,0,0,.30);color:var(--ink);resize:vertical;outline:none}
+textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,107,157,.22)}
+textarea::placeholder{color:rgba(237,233,255,.42)}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+@media(max-width:680px){.opts{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:430px){.opts{grid-template-columns:1fr}}
+.opts label{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;color:var(--ink);background:rgba(0,0,0,.26);border:1px solid var(--line);border-radius:14px;padding:11px 13px;line-height:1.45}
+.opts label:hover{border-color:rgba(255,107,157,.55)}
+.opts input{accent-color:#ff6b9d;width:18px;height:18px;flex:none;margin:0}
+.btn{border:0;cursor:pointer;border-radius:999px;padding:13px 28px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(92deg,#ff6b9d,#8b5cf6);box-shadow:0 12px 32px rgba(255,107,157,.38);transition:.2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:rgba(255,255,255,.08);border:1px solid var(--line);box-shadow:none;color:var(--ink)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.stat{font-size:14.5px;color:#e9e4ff;font-weight:600;background:rgba(139,92,246,.20);border:1px solid rgba(196,181,253,.35);border-radius:999px;padding:7px 16px}
+.stat:empty{display:none}
+footer{text-align:center;color:var(--dim);font-size:13px;margin-top:34px;line-height:2}
+footer a{color:#fda4af;text-decoration:none;font-weight:700}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<div class="wrap">
+<p class="eyebrow">AI Text Cleaner</p>
+<h1 class="hero">AI Text<br><span class="grad">Cleaned in One Click</span></h1>
+<p class="sub">Paste AI-generated text and strip invisible characters, odd spaces, Markdown leftovers and repeated blank lines. 100% local — your text never leaves your browser.</p>
+
+<div class="card">
+<p class="tag">Paste Text</p>
+<textarea id="in" placeholder="Paste the text you want to clean here…"></textarea>
+<div class="opts">
+<label><input type="checkbox" id="oInvisible" checked>Invisible characters (zero-width, etc.)</label>
+<label><input type="checkbox" id="oSpace" checked>Weird / full-width spaces</label>
+<label><input type="checkbox" id="oMd" checked>Markdown leftovers (**, #, list markers)</label>
+<label><input type="checkbox" id="oBlank" checked>Duplicate blank lines</label>
+<label><input type="checkbox" id="oTrail" checked>Trailing spaces</label>
+<label><input type="checkbox" id="oPunct">Chinese punctuation → English</label>
+</div>
+<div class="row">
+<button class="btn" onclick="clean()">Clean now</button>
+<button class="btn ghost" onclick="demo()">Try an example</button>
+<span class="stat" id="stat"></span>
+</div>
+</div>
+
+<div class="card">
+<p class="tag">Clean Result</p>
+<textarea id="out" placeholder="Cleaned result will appear here…" readonly></textarea>
+<div class="row">
+<button class="btn" onclick="copyOut()">Copy result</button>
+<span class="stat" id="copyStat"></span>
+</div>
+</div>
+
+<footer>
+Xiaomei Toolbox · Runs entirely in your browser, text is never uploaded<br>
+Want to export your Douyin (Chinese TikTok) chat history? Try <a href="https://panini-pigs.cn" target="_blank" rel="noopener">Douyin Chat Archive Assistant at panini-pigs.cn</a>, export your full chat history for ¥14.9 (~$2)
+<br><a href="../">中文版</a> · English</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function clean(){
+  let t=$('in').value; const before=t.length;
+  if($('oInvisible').checked){
+    
+    t=t.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD\uFFFC\uFFF9-\uFFFB]/g,'');
+  }
+  if($('oSpace').checked){
+    t=t.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g,' '); 
+    t=t.replace(/ {2,}/g,' ');
+  }
+  if($('oMd').checked){
+    t=t.replace(/^```[a-zA-Z]*\s*$/gm,'');            
+    t=t.replace(/!\[([^\]]*)\]\([^)]*\)/g,'$1');      
+    t=t.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');        
+    t=t.replace(/\[([^\]]+)\]\[[^\]]*\]/g,'$1');       
+    t=t.replace(/^#{1,6}\s*/gm,'');                    
+    t=t.replace(/^[ \t]*\|?[ \t:|-]+\|[ \t:|-]*$/gm,'');    
+    t=t.replace(/^\s*\|(.+)\|\s*$/gm,(m,row)=>row.split('|').map(c=>c.trim()).join('  ')); 
+    t=t.replace(/^\s*[-*+]\s*\[[ xX]\]\s+/gm,'');      
+    t=t.replace(/^\s*[-*+]\s+/gm,'');                  
+    t=t.replace(/^\s*\d{1,3}[.)、]\s+/gm,'');          
+    t=t.replace(/^>\s?/gm,'');                         
+    t=t.replace(/^\s*[-*_]{3,}\s*$/gm,'');             
+    t=t.replace(/\*\*\*([^*]+)\*\*\*/g,'$1');          
+    t=t.replace(/\*\*([^*]+)\*\*/g,'$1');              
+    t=t.replace(/__([^_]+)__/g,'$1');
+    t=t.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1$2');      
+    t=t.replace(/(^|[^_])_([^_\n]+)_/g,'$1$2');
+    t=t.replace(/~~([^~]+)~~/g,'$1');                  
+    t=t.replace(/==([^=]+)==/g,'$1');                  
+    t=t.replace(/`([^`\n]+)`/g,'$1');                  
+    t=t.replace(/<\/?(b|i|em|strong|u|s|br|p|span|div|a)(\s[^>]*)?>/gi,''); 
+  }
+  if($('oPunct').checked){t=t.replace(/，/g,', ').replace(/；/g,'; ').replace(/：/g,': ').replace(/？/g,'?').replace(/！/g,'!').replace(/。/g,'. ').replace(/（([^）]*)）/g,'($1)');}
+  if($('oTrail').checked) t=t.replace(/[ \t]+$/gm,'');
+  if($('oBlank').checked) t=t.replace(/\n{3,}/g,'\n\n');
+  t=t.trim();
+  $('out').value=t;
+  $('stat').textContent=before?`${before} chars → ${t.length} chars, removed ${before-t.length}`:'';
+  $('copyStat').textContent='';
+}
+async function copyOut(){
+  const t=$('out').value; if(!t){$('copyStat').textContent='Nothing to copy yet';return;}
+  try{await navigator.clipboard.writeText(t);$('copyStat').textContent='Copied ✓';}
+  catch(e){$('out').select();document.execCommand('copy');$('copyStat').textContent='Copied ✓';}
+}
+function demo(){
+  $('in').value='## Summary\n\n**This is an example** with hidden zero-width spaces and full-width spaces.\n\n\n\n- First item: with `code` and a [link](https://example.com)\n- [x] A finished task\n1. Numbered lists go too\n* Star lists as well\n> A quoted line   \n\n---\nThat is all.';
+  clean();
+}
+$('in').addEventListener('input',clean);
+</script>
+</body>
+</html>
