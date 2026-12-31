@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>平板玩 GBA · 手机当手柄</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#10131a;color:#f4f1e8;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;overscroll-behavior:none}
+button{font:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:18px}
+h1{font-size:26px;margin:4px 0 6px}.sub{color:#b9bdc9;line-height:1.6;margin:0 0 16px}
+.card{background:#1a1f2b;border:1px solid #2b3245;border-radius:18px;padding:18px;margin:14px 0}
+.code{font-size:42px;letter-spacing:.18em;font-weight:800;color:#ffd166}
+#qr{background:#fff;padding:10px;border-radius:12px;width:190px;height:190px}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.pick{display:inline-block;background:#ffd166;color:#17130a;font-weight:700;padding:13px 20px;border-radius:999px;cursor:pointer}
+input[type=file]{display:none}
+#game{width:100%;aspect-ratio:3/2;background:#000;border-radius:14px;overflow:hidden}
+.status{color:#9fe8b1;min-height:1.5em}.small{font-size:13px;color:#9aa1b1;line-height:1.7}
+.hidden{display:none!important}
+/* phone pad */
+#pad{height:100dvh;display:flex;flex-direction:column;padding:14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));user-select:none;-webkit-user-select:none}
+#padTop{display:flex;justify-content:space-between;align-items:center;color:#b9bdc9}
+.shoulders{display:flex;justify-content:space-between;margin:10px 0}
+.shoulder{width:31%;padding:16px 0;border-radius:16px;border:1px solid #39415a;background:#222839;color:#fff;font-weight:800}
+.main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dpad{position:relative;width:min(42vw,210px);aspect-ratio:1}
+.dbtn{position:absolute;width:34%;height:34%;border:0;background:#2a3042;color:#fff;font-size:24px}
+.dbtn:active,.ab:active,.shoulder:active,.pill:active{background:#ffd166;color:#17130a}
+.up{left:33%;top:0;border-radius:12px 12px 0 0}.down{left:33%;bottom:0;border-radius:0 0 12px 12px}
+.left{left:0;top:33%;border-radius:12px 0 0 12px}.right{right:0;top:33%;border-radius:0 12px 12px 0}
+.center{left:33%;top:33%;background:#2a3042}
+.abwrap{position:relative;width:min(42vw,210px);aspect-ratio:1}
+.ab{position:absolute;width:44%;aspect-ratio:1;border-radius:50%;border:0;color:#fff;font-size:28px;font-weight:900}
+.btnA{right:0;top:8%;background:#c73e54}.btnB{left:0;bottom:8%;background:#3867c9}
+.pills{display:flex;justify-content:center;gap:18px;padding:8px 0 2px}
+.pill{border:1px solid #39415a;background:#222839;color:#fff;border-radius:999px;padding:11px 26px;font-weight:700}
+@media (orientation:portrait){.main{flex-direction:row}.dpad,.abwrap{width:44vw}}
+</style>
+</head>
+<body>
+<main id="host" class="wrap hidden">
+  <h1>🎮 平板玩 GBA，iPhone 当手柄</h1>
+  <p class="sub">不用 Shizuku，也不用装安卓 App：游戏直接在平板浏览器里跑，你的 .gba 文件只在本机读取、不上传。iPhone 扫码打开手柄页，两个页面点对点直连。</p>
+  <section class="card row">
+    <div id="qr"></div>
+    <div>
+      <div class="small">① iPhone 扫码（或打开本页后输入配对码）</div>
+      <div class="code" id="code">------</div>
+      <div class="status" id="hostStatus">正在准备配对…</div>
+      <div class="small">② 平板选你的绿宝石 .gba 文件（.zip 也可以）<br>③ 游戏开始后，拿 iPhone 横屏当手柄</div>
+      <p><label class="pick" for="rom">选择 .gba 文件开始</label><input id="rom" type="file" accept=".gba,.zip,.agb"></p>
+    </div>
+  </section>
+  <div id="game"></div>
+  <p class="small">存档在浏览器里（EmulatorJS 的存档菜单），换浏览器/清缓存会丢，重要进度记得在菜单里导出存档。手柄没连上时，平板触屏和键盘方向键也能玩。</p>
+</main>
+
+<section id="pad" class="hidden">
+  <div id="padTop"><strong>🎮 GBA 手柄</strong><span id="padStatus">连接中…</span></div>
+  <div class="shoulders">
+    <button class="shoulder" data-btn="10">L</button>
+    <button class="shoulder" data-btn="11">R</button>
+  </div>
+  <div class="main">
+    <div class="dpad">
+      <button class="dbtn up" data-btn="4">▲</button>
+      <button class="dbtn left" data-btn="6">◀</button>
+      <div class="dbtn center"></div>
+      <button class="dbtn right" data-btn="7">▶</button>
+      <button class="dbtn down" data-btn="5">▼</button>
+    </div>
+    <div class="abwrap">
+      <button class="ab btnB" data-btn="0">B</button>
+      <button class="ab btnA" data-btn="8">A</button>
+    </div>
+  </div>
+  <div class="pills">
+    <button class="pill" data-btn="2">SELECT</button>
+    <button class="pill" data-btn="3">START</button>
+  </div>
+</section>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var padCode = (params.get("pad") || "").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  var prefix = "xiaomei-gba-";
+  function makeCode(){
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = "";
+    for (var i=0;i<6;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    return s;
+  }
+  if (padCode) { startPad(padCode); } else { startHost(); }
+
+  function startHost(){
+    document.getElementById("host").classList.remove("hidden");
+    var code = makeCode();
+    document.getElementById("code").textContent = code;
+    var padUrl = location.origin + location.pathname + "?pad=" + code;
+    try { new QRCode(document.getElementById("qr"), {text: padUrl, width:170, height:170}); }
+    catch(e){ document.getElementById("qr").textContent = padUrl; }
+    var status = document.getElementById("hostStatus");
+    var peer = new Peer(prefix + code);
+    peer.on("open", function(){ status.textContent = "等待 iPhone 扫码连接…"; });
+    peer.on("error", function(err){
+      if (err && err.type === "unavailable-id") { location.reload(); return; }
+      status.textContent = "配对服务连接失败，刷新本页重试（" + (err && err.type || "未知") + "）";
+    });
+    peer.on("connection", function(conn){
+      conn.on("open", function(){ status.textContent = "✅ iPhone 手柄已连接"; });
+      conn.on("data", function(msg){
+        if (!msg || typeof msg.b !== "number") return;
+        var emu = window.EJS_emulator;
+        if (emu && emu.gameManager && emu.gameManager.simulateInput) {
+          emu.gameManager.simulateInput(0, msg.b, msg.v ? 1 : 0);
+        }
+      });
+      conn.on("close", function(){ status.textContent = "手柄断开了，iPhone 重新扫码即可"; });
+    });
+    document.getElementById("rom").addEventListener("change", function(ev){
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      window.EJS_player = "#game";
+      window.EJS_core = "gba";
+      window.EJS_gameUrl = URL.createObjectURL(file);
+      window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+      window.EJS_startOnLoaded = true;
+      window.EJS_language = "zh-CN";
+      window.EJS_gameName = file.name.replace(/\.[^.]+$/, "");
+      var s = document.createElement("script");
+      s.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
+      document.body.appendChild(s);
+      status.textContent = "游戏加载中…（首次要下载模拟器核心，稍等）";
+    });
+  }
+
+  function startPad(code){
+    document.getElementById("pad").classList.remove("hidden");
+    var status = document.getElementById("padStatus");
+    var peer = new Peer();
+    var conn = null;
+    peer.on("open", function(){
+      conn = peer.connect(prefix + code, {reliable:true});
+      conn.on("open", function(){ status.textContent = "✅ 已连接平板"; });
+      conn.on("close", function(){ status.textContent = "已断开，刷新重连"; });
+      conn.on("error", function(){ status.textContent = "连接出错，刷新重连"; });
+    });
+    peer.on("error", function(err){ status.textContent = "连接失败：" + (err && err.type || "未知"); });
+    function send(b, v){ if (conn && conn.open) conn.send({b:b, v:v}); }
+    document.querySelectorAll("[data-btn]").forEach(function(el){
+      var b = parseInt(el.getAttribute("data-btn"), 10);
+      function down(e){ e.preventDefault(); send(b,1); if (navigator.vibrate) navigator.vibrate(8); }
+      function up(e){ e.preventDefault(); send(b,0); }
+      el.addEventListener("pointerdown", down);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("pointerleave", up);
+      el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    });
+    document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
+    document.addEventListener("dblclick", function(e){ e.preventDefault(); });
+  }
+})();
+</script>
+</body>
+</html>
